@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/header.php';
+require_role(['admin', 'owner']); // Admin & Owner only
 $conn = get_db_connection();
 
 $action = $_GET['action'] ?? 'list';
@@ -111,13 +112,13 @@ if ($action == 'edit' && $purchase_id) {
                     $detail_index++;
                 ?>
                 <div class="row mb-3 item-row">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <select name="items[]" class="form-control item-select" required>
                             <option value="">-- Pilih Item --</option>
                             <?php 
-                            $items_list = $conn->query("SELECT id, code, name FROM items ORDER BY name");
+                            $items_list = $conn->query("SELECT id, code, name, purchase_price FROM items ORDER BY name");
                             while ($item = $items_list->fetch_assoc()): ?>
-                            <option value="<?php echo $item['id']; ?>" <?php echo ($detail['item_id'] == $item['id']) ? 'selected' : ''; ?>>
+                            <option value="<?php echo $item['id']; ?>" data-price="<?php echo $item['purchase_price']; ?>" <?php echo ($detail['item_id'] == $item['id']) ? 'selected' : ''; ?>>
                                 <?php echo htmlspecialchars($item['code'] . ' - ' . $item['name']); ?>
                             </option>
                             <?php endwhile; ?>
@@ -126,8 +127,12 @@ if ($action == 'edit' && $purchase_id) {
                     <div class="col-md-2">
                         <input type="number" name="quantities[]" class="form-control qty" placeholder="Qty" value="<?php echo $detail['quantity']; ?>" required>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="number" name="prices[]" class="form-control price" placeholder="Harga" step="0.01" value="<?php echo $detail['price']; ?>" required>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" class="form-control subtotal" placeholder="Nominal" readonly style="background-color: #f0f0f0;">
+                        <input type="hidden" name="subtotals[]" class="subtotal-raw">
                     </div>
                     <div class="col-md-2">
                         <button type="button" class="btn btn-danger btn-sm remove-item">Hapus</button>
@@ -177,13 +182,13 @@ if ($action == 'edit' && $purchase_id) {
             <h6>Detail Barang</h6>
             <div id="items-container">
                 <div class="row mb-3 item-row">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <select name="items[]" class="form-control item-select" required>
                             <option value="">-- Pilih Item --</option>
                             <?php 
-                            $items = $conn->query("SELECT id, code, name FROM items ORDER BY name");
+                            $items = $conn->query("SELECT id, code, name, purchase_price FROM items ORDER BY name");
                             while ($item = $items->fetch_assoc()): ?>
-                            <option value="<?php echo $item['id']; ?>">
+                            <option value="<?php echo $item['id']; ?>" data-price="<?php echo $item['purchase_price']; ?>">
                                 <?php echo htmlspecialchars($item['code'] . ' - ' . $item['name']); ?>
                             </option>
                             <?php endwhile; ?>
@@ -192,8 +197,11 @@ if ($action == 'edit' && $purchase_id) {
                     <div class="col-md-2">
                         <input type="number" name="quantities[]" class="form-control qty" placeholder="Qty" required>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="number" name="prices[]" class="form-control price" placeholder="Harga" step="0.01" required>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" class="form-control subtotal" placeholder="Nominal" readonly style="background-color: #f0f0f0;">
                     </div>
                     <div class="col-md-2">
                         <button type="button" class="btn btn-danger btn-sm remove-item">Hapus</button>
@@ -268,24 +276,75 @@ if ($action == 'edit' && $purchase_id) {
 <?php } ?>
 
 <script>
+function formatCurrencyID(value) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(value || 0);
+}
+
+function attachRowListeners(row) {
+    const qtyInput = row.querySelector('.qty');
+    const priceInput = row.querySelector('.price');
+    const subtotalInput = row.querySelector('.subtotal');
+    const itemSelect = row.querySelector('.item-select');
+    
+    function calculateSubtotal() {
+        const qty = parseFloat(qtyInput.value) || 0;
+        const price = parseFloat(priceInput.value) || 0;
+        const subtotal = qty * price;
+        subtotalInput.value = formatCurrencyID(subtotal);
+    }
+    // update raw hidden subtotal for form submission
+    const subtotalRaw = row.querySelector('.subtotal-raw');
+    if (subtotalRaw) subtotalRaw.value = (parseFloat(qtyInput.value) || 0) * (parseFloat(priceInput.value) || 0);
+    
+    qtyInput.addEventListener('input', calculateSubtotal);
+    priceInput.addEventListener('input', calculateSubtotal);
+    
+    // Calculate on page load
+    calculateSubtotal();
+
+    // When item changes, autofill price from data-price attribute
+    if (itemSelect) {
+        itemSelect.addEventListener('change', function () {
+            const price = this.selectedOptions[0]?.dataset?.price || '';
+            if (price !== '') {
+                priceInput.value = price;
+                priceInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+        const initialPrice = itemSelect.selectedOptions[0]?.dataset?.price;
+        if (initialPrice && (!priceInput.value || priceInput.value === '')) {
+            priceInput.value = initialPrice;
+        }
+    }
+}
+
 document.getElementById('add-item')?.addEventListener('click', function() {
     const container = document.getElementById('items-container');
     const newRow = container.querySelector('.item-row').cloneNode(true);
     newRow.querySelectorAll('input, select').forEach(el => el.value = '');
     container.appendChild(newRow);
     attachRemoveListener();
+    attachRowListeners(newRow);
 });
 
 function attachRemoveListener() {
     document.querySelectorAll('.remove-item').forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            e.preventDefault();
-            this.closest('.item-row').remove();
-        });
+        btn.removeEventListener('click', removeItemHandler);
+        btn.addEventListener('click', removeItemHandler);
     });
 }
 
+function removeItemHandler(e) {
+    e.preventDefault();
+    this.closest('.item-row').remove();
+}
+
 attachRemoveListener();
+
+// Attach listeners to existing rows
+document.querySelectorAll('.item-row').forEach(row => {
+    attachRowListeners(row);
+});
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
