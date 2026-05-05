@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/header.php';
+require_role(['admin', 'kasir']); // Admin & Kasir only
 $conn = get_db_connection();
 
 $action = $_GET['action'] ?? 'list';
