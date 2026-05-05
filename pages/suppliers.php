@@ -1,0 +1,141 @@
+<?php
+require_once __DIR__ . '/../includes/header.php';
+$conn = get_db_connection();
+
+$action = $_GET['action'] ?? 'list';
+$supplier_id = $_GET['id'] ?? null;
+
+// Handle delete
+if ($action == 'delete' && $supplier_id) {
+    $conn->query("DELETE FROM suppliers WHERE id = $supplier_id");
+    redirect(APP_URL . '/pages/suppliers.php', 'Supplier berhasil dihapus');
+}
+
+// Handle create/edit
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name = $_POST['name'] ?? '';
+    $contact = $_POST['contact'] ?? '';
+    $address = $_POST['address'] ?? '';
+
+    if (empty($name)) {
+        redirect(APP_URL . '/pages/suppliers.php?action=' . $action . ($action == 'edit' ? "&id=$supplier_id" : ''), 'Nama supplier tidak boleh kosong', 'danger');
+    }
+
+    if ($action == 'edit' && $supplier_id) {
+        $conn->query("UPDATE suppliers SET name='$name', contact='$contact', address='$address' WHERE id=$supplier_id");
+        $msg = 'Supplier berhasil diperbarui';
+    } else {
+        $conn->query("INSERT INTO suppliers (name, contact, address) VALUES ('$name', '$contact', '$address')");
+        $msg = 'Supplier berhasil ditambahkan';
+    }
+    redirect(APP_URL . '/pages/suppliers.php', $msg);
+}
+
+if ($action == 'edit' && $supplier_id) {
+    $supplier = $conn->query("SELECT * FROM suppliers WHERE id=$supplier_id")->fetch_assoc();
+?>
+
+<div class="card">
+    <div class="card-header">
+        <h5>Edit Supplier</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            <div class="mb-3">
+                <label class="form-label">Nama Supplier</label>
+                <input type="text" name="name" class="form-control" value="<?php echo htmlspecialchars($supplier['name']); ?>" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Nomor Kontak</label>
+                <input type="text" name="contact" class="form-control" value="<?php echo htmlspecialchars($supplier['contact'] ?? ''); ?>">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Alamat</label>
+                <textarea name="address" class="form-control" rows="3"><?php echo htmlspecialchars($supplier['address'] ?? ''); ?></textarea>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                <a href="<?php echo APP_URL; ?>/pages/suppliers.php" class="btn btn-secondary">Batal</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php } elseif ($action == 'create') { ?>
+
+<div class="card">
+    <div class="card-header">
+        <h5>Tambah Supplier Baru</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            <div class="mb-3">
+                <label class="form-label">Nama Supplier</label>
+                <input type="text" name="name" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Nomor Kontak</label>
+                <input type="text" name="contact" class="form-control">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Alamat</label>
+                <textarea name="address" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Simpan Supplier</button>
+                <a href="<?php echo APP_URL; ?>/pages/suppliers.php" class="btn btn-secondary">Batal</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php } else { ?>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5>Data Supplier</h5>
+        <a href="<?php echo APP_URL; ?>/pages/suppliers.php?action=create" class="btn btn-sm btn-primary">
+            <i class="fas fa-plus me-1"></i> Tambah Supplier
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Nama</th>
+                        <th>Kontak</th>
+                        <th>Alamat</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php 
+                    $suppliers = $conn->query("SELECT * FROM suppliers ORDER BY name");
+                    
+                    if ($suppliers->num_rows > 0):
+                        while ($supplier = $suppliers->fetch_assoc()): ?>
+                        <tr>
+                            <td><?php echo htmlspecialchars($supplier['name']); ?></td>
+                            <td><?php echo htmlspecialchars($supplier['contact'] ?? '-'); ?></td>
+                            <td><?php echo htmlspecialchars($supplier['address'] ?? '-'); ?></td>
+                            <td>
+                                <a href="<?php echo APP_URL; ?>/pages/suppliers.php?action=edit&id=<?php echo $supplier['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
+                                <a href="<?php echo APP_URL; ?>/pages/suppliers.php?action=delete&id=<?php echo $supplier['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin?')">Hapus</a>
+                            </td>
+                        </tr>
+                        <?php endwhile;
+                    else: ?>
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">Tidak ada data supplier</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<?php } ?>
+
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>
