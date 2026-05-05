@@ -1,187 +1,277 @@
-# Git Commit Automation Script
+# SI-UDHERO - Sistem Informasi Penjualan dan Pembelian
 
-Dua script bash untuk otomatisasi commit dan push Git — setiap file dicommit secara terpisah dengan pesan commit bergaya [Conventional Commits](https://www.conventionalcommits.org/).
+Aplikasi web untuk mengelola data barang, transaksi pembelian, transaksi penjualan, dan laporan operasional toko UD HERO.
 
----
+## 📋 Daftar Isi
 
-## Script yang Tersedia
+- [Deskripsi Singkat](#deskripsi-singkat)
+- [Fitur Utama](#fitur-utama)
+- [Persyaratan](#persyaratan)
+- [Instalasi](#instalasi)
+- [Struktur Folder](#struktur-folder)
+- [Cara Menggunakan](#cara-menggunakan)
+- [Akun Default](#akun-default)
+- [Dokumentasi Lanjutan](#dokumentasi-lanjutan)
 
-| Script | Fungsi |
-|---|---|
-| `push.sh` | Commit + push tiap file dengan timestamp asli |
-| `amend.sh` | Commit + push tiap file, lalu **amend tanggal commit** ke rentang Januari 2025 |
+## 🎯 Deskripsi Singkat
 
----
+SI-UDHERO adalah sistem informasi berbasis web yang dirancang untuk memudahkan pencatatan dan pengelolaan:
+- **Master Data Barang**: Kode, nama, harga beli, harga jual, dan stok
+- **Transaksi Pembelian**: Input barang masuk dengan otomatis menambah stok
+- **Transaksi Penjualan**: Input barang keluar dengan validasi stok dan otomatis mengurangi stok
+- **Laporan Transaksi**: Filter berdasarkan jenis laporan dan rentang tanggal
 
-## `push.sh` — Auto Commit & Push
+Stack teknologi: **PHP Native**, **MySQL**, **Bootstrap 5**, **Font Awesome**
 
-### Cara Kerja
+## ✨ Fitur Utama
 
-1. Membaca semua file yang berubah via `git status --short`
-2. Tiap file di-stage dan di-commit satu per satu
-3. Pesan commit dibentuk otomatis berdasarkan nama/ekstensi file (format Conventional Commits)
-4. Semua commit di-push ke remote branch saat ini
+1. **Autentikasi & Session Management**
+   - Login dengan username dan password
+   - Password di-hash dengan bcrypt
+   - Session timeout otomatis
 
-### Cara Penggunaan
+2. **Dashboard**
+   - Ringkasan total barang, stok, pembelian, dan penjualan
+   - Informasi waktu sistem terkini
 
-```bash
-./push.sh "pesan commit"
-```
+3. **Manajemen Data Barang**
+   - CRUD lengkap (Create, Read, Update, Delete)
+   - Visualisasi stok dengan badge warna
+   - Modal form untuk input dan edit
 
-Jika tidak ada argumen, pesan default yang dipakai adalah `auto update`.
+4. **Transaksi Pembelian**
+   - Pencatatan pembelian barang dari supplier
+   - Otomatis tambah stok barang
+   - Riwayat pembelian dengan kalkulasi harga
 
-```bash
-# Contoh
-./push.sh "tambah fitur login"
-./push.sh                        # pakai pesan default "auto update"
-```
+5. **Transaksi Penjualan**
+   - Pencatatan penjualan barang ke pelanggan
+   - Validasi stok: tidak bisa jual jika stok kurang
+   - Otomatis kurangi stok barang
+   - Riwayat penjualan dengan kalkulasi harga
 
-### Contoh Output
+6. **Laporan Transaksi**
+   - Filter laporan pembelian atau penjualan
+   - Filter berdasarkan rentang tanggal
+   - Kalkulasi grand total otomatis
+   - Fitur cetak untuk dokumentasi
 
-```
-🚀 Auto Git Push
-==========================================
- Branch  : main
- Message : tambah fitur login
-==========================================
-🔍 Repository status:
- M src/auth.js
-?? src/utils.js
+## 🔧 Persyaratan
 
- modify  → src/auth.js
- add     → src/utils.js
-📤 Pushing to origin/main...
-==========================================
-✅ Done! 2 commit(s) pushed.
-==========================================
-```
+- **Server**: Apache (XAMPP atau sejenisnya)
+- **PHP**: 7.4 atau lebih tinggi
+- **Database**: MySQL 5.7 atau lebih tinggi
+- **Browser**: Modern (Chrome, Firefox, Safari, Edge)
 
----
+## 📦 Instalasi
 
-## `amend.sh` — Auto Commit & Push dengan Amend Tanggal
-
-### Cara Kerja
-
-Sama seperti `push.sh`, tapi setelah tiap commit dibuat, tanggal commit di-**amend** secara berurutan mulai dari `2025-01-01` hingga `2025-01-13`, lalu berulang kembali dari 01.
-
-```
-File ke-1  → commit tanggal 2025-01-01
-File ke-2  → commit tanggal 2025-01-02
-...
-File ke-13 → commit tanggal 2025-01-13
-File ke-14 → commit tanggal 2025-01-01  ← reset
-```
-
-### Cara Penggunaan
+### 1. Download dan Letakkan File
 
 ```bash
-./amend.sh "pesan commit"
+# Letakkan folder si-udhero di:
+C:\xampp\htdocs\si-udhero
 ```
 
-```bash
-# Contoh
-./amend.sh "initial project setup"
-./amend.sh                           # pakai pesan default "auto update"
+### 2. Jalankan Apache dan MySQL
+
+Buka XAMPP Control Panel:
+- Klik **Start** pada modul Apache
+- Klik **Start** pada modul MySQL
+
+### 3. Buat Database
+
+Buka browser dan akses phpMyAdmin:
+
+```
+http://localhost/phpmyadmin
 ```
 
-### Contoh Output
+Langkah-langkahnya:
+1. Klik tab **Databases**
+2. Masukkan nama `si_udhero` di kolom "Database name"
+3. Klik **Create**
+4. Pilih database `si_udhero` dari panel kiri
+5. Klik tab **Import**
+6. Klik **Choose File** dan pilih file `database.sql` dari folder proyek
+7. Klik **Import**
+
+### 4. Akses Aplikasi
+
+Buka browser dan ketikkan:
 
 ```
-🚀 Auto Git Push with Loop Date
-==========================================
- Branch  : main
- Message : initial project setup
-==========================================
-🔍 Repository status:
- M contracts/Token.sol
-?? README.md
-
- modify  → contracts/Token.sol
- amending date → 2025-01-01 10:00:00
- add     → README.md
- amending date → 2025-01-02 10:00:00
-📤 Pushing to origin/main...
-==========================================
-✅ Done! 2 commit(s) pushed.
-==========================================
+http://localhost/si-udhero/login.php
 ```
+
+## 📁 Struktur Folder
+
+```
+si-udhero/
+├── includes/
+│   ├── bootstrap.php          # Inisialisasi bootstrap aplikasi
+│   ├── config.php             # Konfigurasi database dan helper functions
+│   ├── header.php             # Wrapper untuk header
+│   ├── footer.php             # Wrapper untuk footer
+│   ├── layout/
+│   │   ├── header.php         # Template header utama
+│   │   └── footer.php         # Template footer utama
+│   └── partials/
+│       ├── sidebar.php        # Menu navigasi sidebar
+│       └── topbar.php         # Top navigation bar
+├── assets/
+│   ├── css/
+│   │   └── style.css          # CSS custom aplikasi
+│   └── js/
+│       └── app.js             # JavaScript umum
+├── modules/
+│   ├── auth/
+│   │   ├── login.php          # Halaman dan logika login
+│   │   └── logout.php         # Proses logout
+│   ├── dashboard/
+│   │   └── index.php          # Halaman dashboard
+│   ├── items/
+│   │   └── index.php          # Manajemen data barang
+│   ├── purchases/
+│   │   └── index.php          # Transaksi pembelian
+│   ├── sales/
+│   │   └── index.php          # Transaksi penjualan
+│   └── reports/
+│       └── index.php          # Laporan transaksi
+├── login.php                  # Wrapper ke modules/auth/login.php
+├── logout.php                 # Wrapper ke modules/auth/logout.php
+├── dashboard.php              # Wrapper ke modules/dashboard/index.php
+├── items.php                  # Wrapper ke modules/items/index.php
+├── purchases.php              # Wrapper ke modules/purchases/index.php
+├── sales.php                  # Wrapper ke modules/sales/index.php
+├── reports.php                # Wrapper ke modules/reports/index.php
+├── database.sql               # Skema database dan data awal
+├── prd.md                     # Product Requirements Document
+├── README.md                  # Dokumentasi ini
+└── .gitignore                 # File yang diabaikan git (opsional)
+```
+
+### Penjelasan Struktur
+
+| Folder/File | Tujuan |
+|-------------|--------|
+| `includes/` | Konfigurasi, bootstrap, dan template layout |
+| `assets/` | CSS dan JavaScript bersama |
+| `modules/` | Kode utama per fitur/modul |
+| `*.php` di root | Wrapper agar URL lama tetap kompatibel |
+| `database.sql` | DDL dan DML database |
+
+## 🚀 Cara Menggunakan
+
+### 1. Login
+
+```
+URL: http://localhost/si-udhero/login.php
+Username: admin
+Password: password
+```
+
+### 2. Dashboard
+
+Setelah login, Anda akan melihat:
+- Total barang
+- Total stok keseluruhan
+- Jumlah pembelian
+- Jumlah penjualan
+
+### 3. Manajemen Barang
+
+Menu: **Data Barang**
+
+Anda dapat:
+- **Tambah barang**: Klik tombol "Tambah Barang" untuk membuka form
+- **Edit barang**: Klik tombol edit pada baris barang
+- **Hapus barang**: Klik tombol hapus dan konfirmasi
+- **Lihat stok**: Stok ditampilkan dengan badge (merah jika ≤ 5, hijau jika > 5)
+
+### 4. Input Pembelian
+
+Menu: **Pembelian**
+
+Langkah-langkahnya:
+1. Isi tanggal pembelian
+2. Masukkan nama supplier (opsional)
+3. Pilih barang dari dropdown
+4. Masukkan jumlah dan harga beli
+5. Sistem otomatis hitung subtotal
+6. Klik tombol **Simpan Transaksi**
+7. Stok barang akan bertambah otomatis
+
+### 5. Input Penjualan
+
+Menu: **Penjualan**
+
+Langkah-langkahnya:
+1. Isi tanggal penjualan
+2. Masukkan nama pelanggan (opsional)
+3. Pilih barang dari dropdown (hanya barang dengan stok > 0)
+4. Masukkan jumlah dan harga jual
+5. Sistem otomatis hitung subtotal
+6. Klik tombol **Simpan Transaksi**
+7. Stok barang akan berkurang otomatis
+8. Jika stok tidak cukup, sistem akan menampilkan pesan error
+
+### 6. Laporan
+
+Menu: **Laporan**
+
+Fitur laporan:
+- **Jenis Laporan**: Pilih antara "Laporan Penjualan" atau "Laporan Pembelian"
+- **Dari Tanggal**: Tanggal awal periode
+- **Sampai Tanggal**: Tanggal akhir periode
+- **Filter**: Klik tombol Filter untuk refresh data
+- **Cetak**: Klik tombol Cetak untuk print laporan
+
+## 👤 Akun Default
+
+| Field | Nilai |
+|-------|-------|
+| Username | admin |
+| Password | password |
+| Role | admin |
+
+> ⚠️ **Keamanan**: Pastikan untuk mengubah password default setelah instalasi pertama kali.
+
+## 📖 Dokumentasi Lanjutan
+
+Untuk informasi lebih detail tentang fitur, tujuan produk, dan rencana pengembangan, lihat:
+
+- **[prd.md](prd.md)** - Product Requirements Document dengan spesifikasi lengkap
+
+## 🔐 Catatan Keamanan
+
+1. **Password Hash**: Semua password disimpan dalam bentuk hash bcrypt
+2. **Prepared Statement**: Query database menggunakan prepared statement untuk cegah SQL Injection
+3. **Session Check**: Akses halaman utama dibatasi hanya untuk pengguna yang sudah login
+4. **CSRF Protection**: Gunakan session token untuk transaksi penting (rencana pengembangan)
+
+## 🐛 Troubleshooting
+
+### Error: "Connection failed"
+- Pastikan MySQL sudah dijalankan di XAMPP Control Panel
+- Periksa setting database di `includes/config.php` (host, user, password, database name)
+
+### Error: "Access denied"
+- Pastikan table `users` sudah ada di database
+- Cek apakah user `admin` sudah ada dengan password yang di-hash
+
+### Page tidak bisa diakses
+- Pastikan Apache sudah running
+- Periksa URL benar: `http://localhost/si-udhero/`
+- Pastikan folder `si-udhero` ada di `C:\xampp\htdocs\`
+
+## 📝 Lisensi
+
+Aplikasi ini dibuat untuk tujuan pembelajaran dan internal UD HERO.
+
+## 👨‍💻 Kontribusi
+
+Untuk saran atau perbaikan, hubungi tim IT UD HERO.
 
 ---
 
-## Deteksi Tipe Commit Otomatis
-
-Kedua script mendeteksi tipe commit berdasarkan nama file dan status perubahan:
-
-| Kondisi | Tipe Commit |
-|---|---|
-| File dihapus | `delete` |
-| File `.sol` (Solidity) | `feat` |
-| File mengandung `test` atau `spec` | `test` |
-| File `.md` | `docs` |
-| File `.env`, `.toml`, `.json`, `.yaml`, `.yml` | `chore` |
-| File mengandung `style` atau `.css` | `style` |
-| File mengandung `config` | `chore` |
-| File mengandung `refactor` | `refactor` |
-| File baru ditambahkan (`A` / `??`) | `feat` |
-| File dimodifikasi (`M`) | `refactor` |
-| File di-rename (`R`) | `refactor` |
-| Lainnya | `chore` |
-
-Format pesan commit yang dihasilkan:
-
-```
-feat(src/Token.sol): tambah fitur staking
-docs(README.md): update dokumentasi
-chore(package.json): update dependencies
-```
-
----
-
-## Persiapan
-
-Pastikan script punya izin eksekusi sebelum dijalankan:
-
-```bash
-chmod +x push.sh amend.sh
-```
-
-Script harus dijalankan dari dalam direktori Git repository yang valid.
-
----
-
-## Kapan Pakai yang Mana?
-
-- **`push.sh`** — untuk commit dan push biasa dengan timestamp waktu sekarang
-- **`amend.sh`** — jika ingin commit-commit terlihat tersebar di rentang tanggal Januari 2025 (misalnya untuk keperluan tampilan contribution graph)
-
----
-
-## Peringatan: Risiko Penggunaan `amend.sh`
-
-> **PERHATIAN:** Manipulasi tanggal commit menggunakan `amend.sh` membawa sejumlah risiko yang perlu dipahami sebelum digunakan.
-
-### Risiko dari GitHub
-
-- **Penghapusan kontribusi dari grafik** — GitHub dapat mendeteksi pola commit yang tidak wajar dan menghapusnya dari contribution graph tanpa pemberitahuan.
-- **Pembatasan atau penangguhan akun** — Penggunaan yang dianggap sebagai manipulasi aktivitas atau penyesatan (misleading behavior) dapat melanggar [GitHub Terms of Service](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies), yang berpotensi berujung pada pembatasan akun.
-- **Reputasi yang rusak** — Jika diketahui oleh recruiter, kolaborator, atau komunitas open source, riwayat commit yang dimanipulasi dapat merusak kredibilitas dan kepercayaan.
-
-### Risiko Teknis
-
-- **Kerusakan history kolaborasi** — `--force push` yang dilakukan setelah amend akan menimpa riwayat di remote. Pada repo yang digunakan bersama, ini dapat menyebabkan konflik serius bagi kontributor lain.
-- **Kehilangan data** — Force push yang tidak hati-hati dapat menghapus commit orang lain yang belum di-merge.
-
-### Penggunaan yang Aman vs Berisiko
-
-| Penggunaan | Status |
-|---|---|
-| Merapikan commit lokal sebelum push pertama | Aman |
-| Memperbaiki pesan commit yang typo | Aman |
-| Menyesuaikan history di repo pribadi yang belum dipublikasikan | Aman |
-| Memalsukan tanggal untuk menipu grafik kontribusi | Berisiko |
-| Force push ke repo publik / yang sudah dikerjakan bersama | Berisiko |
-| Manipulasi history untuk portofolio atau rekrutmen | Berisiko |
-
-### Rekomendasi
-
-Gunakan `amend.sh` hanya pada **repo pribadi yang tidak digunakan untuk kolaborasi** dan **bukan untuk tujuan menipu** pihak lain. Jika tujuan utamamu adalah membangun portofolio yang kuat, cara terbaik tetaplah berkontribusi secara konsisten dan jujur.
+**Terakhir diperbarui**: 5 Mei 2026
