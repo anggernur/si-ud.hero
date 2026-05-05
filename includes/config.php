@@ -67,4 +67,64 @@ function show_flash_message() {
         unset($_SESSION['flash_type']);
     }
 }
+
+/**
+ * Begin DB helpers: prepared statements and transaction helpers
+ */
+
+// Helper to get references for call_user_func_array bind_param
+function _ref_values(array &$arr) {
+    $refs = [];
+    foreach ($arr as $key => $value) {
+        $refs[$key] = &$arr[$key];
+    }
+    return $refs;
+}
+
+/**
+ * Prepare, bind and execute a statement.
+ * $params is an array of values. Types are inferred automatically.
+ * Returns the mysqli_stmt on success (even for SELECT), or false on prepare failure.
+ */
+function db_prepare_and_execute(mysqli $conn, string $sql, array $params = []) {
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        return false;
+    }
+
+    if (!empty($params)) {
+        $types = '';
+        foreach ($params as $p) {
+            if (is_int($p)) {
+                $types .= 'i';
+            } elseif (is_float($p) || is_double($p)) {
+                $types .= 'd';
+            } else {
+                $types .= 's';
+            }
+        }
+
+        $bind_params = array_merge([$types], $params);
+        call_user_func_array([$stmt, 'bind_param'], _ref_values($bind_params));
+    }
+
+    $stmt->execute();
+    return $stmt;
+}
+
+function db_begin_transaction(mysqli $conn) {
+    return $conn->begin_transaction();
+}
+
+function db_commit(mysqli $conn) {
+    return $conn->commit();
+}
+
+function db_rollback(mysqli $conn) {
+    return $conn->rollback();
+}
+
+function db_last_error(mysqli $conn) {
+    return $conn->error;
+}
 ?>
