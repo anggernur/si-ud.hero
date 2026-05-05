@@ -24,6 +24,9 @@ if ($report_type == 'purchases') {
                     <option value="sales" <?php echo ($report_type == 'sales') ? 'selected' : ''; ?>>Penjualan</option>
                     <option value="purchases" <?php echo ($report_type == 'purchases') ? 'selected' : ''; ?>>Pembelian</option>
                     <option value="inventory" <?php echo ($report_type == 'inventory') ? 'selected' : ''; ?>>Inventaris</option>
+                    <?php if (is_kasir() || is_admin()): ?>
+                    <option value="kasir_reports" <?php echo ($report_type == 'kasir_reports') ? 'selected' : ''; ?>>Laporan Kasir</option>
+                    <?php endif; ?>
                 </select>
             </div>
             <?php if ($report_type != 'inventory'): ?>
@@ -296,6 +299,66 @@ if ($report_type == 'purchases') {
                         <th>Rp <?php echo number_format($total_value, 0); ?></th>
                     </tr>
                 </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+<?php elseif ($report_type == 'kasir_reports'): ?>
+
+<div class="card">
+    <div class="card-header">
+        <h5>Laporan Kasir (Auto-Generated)</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Tanggal Laporan</th>
+                        <th>Kasir</th>
+                        <th>Customer</th>
+                        <th>Total Barang</th>
+                        <th>Total Penjualan</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php 
+                    $filter = is_kasir() ? "WHERE sr.kasir_id = " . $_SESSION['user_id'] : "";
+                    $kasir_reports = $conn->query("
+                        SELECT sr.*, u.username as kasir_name
+                        FROM sales_reports sr
+                        LEFT JOIN users u ON sr.kasir_id = u.id
+                        $filter
+                        ORDER BY sr.report_date DESC
+                        LIMIT 100
+                    ");
+                    
+                    $no = 1;
+                    if ($kasir_reports->num_rows > 0):
+                        while ($report = $kasir_reports->fetch_assoc()): ?>
+                        <tr>
+                            <td><?php echo $no++; ?></td>
+                            <td><?php echo date('d/m/Y H:i', strtotime($report['report_date'])); ?></td>
+                            <td><?php echo htmlspecialchars($report['kasir_name'] ?? '-'); ?></td>
+                            <td><?php echo htmlspecialchars($report['customer_name'] ?? '-'); ?></td>
+                            <td><?php echo number_format($report['item_count']); ?> item</td>
+                            <td>Rp <?php echo number_format($report['total_amount'], 0); ?></td>
+                            <td>
+                                <span class="badge bg-<?php echo ($report['report_status'] == 'archived') ? 'secondary' : (($report['report_status'] == 'reviewed') ? 'info' : 'warning'); ?>">
+                                    <?php echo ucfirst($report['report_status']); ?>
+                                </span>
+                            </td>
+                        </tr>
+                        <?php endwhile;
+                    else: ?>
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">Belum ada laporan</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
             </table>
         </div>
     </div>
