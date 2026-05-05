@@ -45,6 +45,41 @@ function is_admin() {
 }
 
 /**
+ * Check if the user is a kasir
+ */
+function is_kasir() {
+    return isset($_SESSION['role']) && $_SESSION['role'] === 'kasir';
+}
+
+/**
+ * Check if the user is an owner
+ */
+function is_owner() {
+    return isset($_SESSION['role']) && $_SESSION['role'] === 'owner';
+}
+
+/**
+ * Get user current role
+ */
+function get_user_role() {
+    return $_SESSION['role'] ?? 'guest';
+}
+
+/**
+ * Require specific role(s), redirect if not authorized
+ */
+function require_role($roles) {
+    if (!is_logged_in()) {
+        redirect(APP_URL . '/auth/login.php', 'Silakan login terlebih dahulu', 'warning');
+    }
+    
+    $allowed_roles = is_array($roles) ? $roles : [$roles];
+    if (!in_array(get_user_role(), $allowed_roles)) {
+        redirect(APP_URL . '/pages/dashboard.php', 'Anda tidak memiliki akses ke halaman ini', 'danger');
+    }
+}
+
+/**
  * Redirect with a message
  */
 function redirect($url, $msg = '', $type = 'success') {
@@ -126,5 +161,21 @@ function db_rollback(mysqli $conn) {
 
 function db_last_error(mysqli $conn) {
     return $conn->error;
+}
+
+/**
+ * Create auto-generated sales report when kasir creates a sale
+ */
+function create_auto_sales_report(mysqli $conn, int $sale_id, int $kasir_id) {
+    $sale = $conn->query("SELECT s.total_amount, c.name FROM sales s LEFT JOIN customers c ON s.customer_id = c.id WHERE s.id = $sale_id")->fetch_assoc();
+    if (!$sale) return false;
+    
+    $item_count = $conn->query("SELECT COUNT(*) as count FROM sale_details WHERE sale_id = $sale_id")->fetch_assoc()['count'];
+    
+    $stmt = $conn->prepare("INSERT INTO sales_reports (sale_id, kasir_id, total_amount, item_count, customer_name) VALUES (?, ?, ?, ?, ?)");
+    if (!$stmt) return false;
+    
+    $stmt->bind_param('iidis', $sale_id, $kasir_id, $sale['total_amount'], $item_count, $sale['name']);
+    return $stmt->execute();
 }
 ?>
