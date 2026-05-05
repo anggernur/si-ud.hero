@@ -2,12 +2,29 @@
 require_once __DIR__ . '/../config.php';
 start_secure_session();
 
+$error_msg = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Minimal demo login: set session and redirect to dashboard
-    $_SESSION['user_id'] = 1;
-    $_SESSION['role'] = 'admin';
-    $_SESSION['username'] = $_POST['username'] ?? 'Admin';
-    redirect(APP_URL . '/pages/dashboard.php');
+    $username = $_POST['username'] ?? '';
+    $password = $_POST['password'] ?? '';
+    
+    if (empty($username)) {
+        $error_msg = 'Username harus diisi';
+    } else {
+        $conn = get_db_connection();
+        $user = $conn->query("SELECT id, username, password, role FROM users WHERE username = '$username'")->fetch_assoc();
+        
+        if ($user && password_verify($password, $user['password'])) {
+            // Login success
+            $_SESSION['user_id'] = $user['id'];
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['username'] = $user['username'];
+            redirect(APP_URL . '/pages/dashboard.php');
+        } else {
+            $error_msg = 'Username atau password salah';
+        }
+        $conn->close();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -26,6 +43,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="card shadow">
                 <div class="card-body p-5">
                     <h2 class="text-center mb-4">Login - UD HERO</h2>
+                    <?php if (!empty($error_msg)): ?>
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <?php echo htmlspecialchars($error_msg); ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    <?php endif; ?>
                     <form method="post">
                         <div class="mb-3">
                             <label class="form-label">Username</label>
