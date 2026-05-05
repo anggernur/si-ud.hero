@@ -3,12 +3,12 @@
 CREATE DATABASE IF NOT EXISTS si_udhero;
 USE si_udhero;
 
--- 1. Users table (Admin & User)
+-- 1. Users table (Admin, Kasir, Owner)
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'user') DEFAULT 'user',
+    role ENUM('admin', 'kasir', 'owner') DEFAULT 'kasir',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -91,5 +91,22 @@ CREATE TABLE IF NOT EXISTS sale_details (
     FOREIGN KEY (item_id) REFERENCES items(id)
 );
 
+-- 10. Sales Reports table (Auto-generated laporan for Kasir)
+CREATE TABLE IF NOT EXISTS sales_reports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sale_id INT,
+    kasir_id INT,
+    report_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    total_amount DECIMAL(15, 2) NOT NULL,
+    item_count INT NOT NULL,
+    customer_name VARCHAR(255),
+    report_status ENUM('pending', 'reviewed', 'archived') DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+    FOREIGN KEY (kasir_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
 -- Initial Data
 INSERT INTO users (username, password, role) VALUES ('admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin'); -- password: password
+INSERT INTO users (username, password, role) VALUES ('kasir', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'kasir'); -- password: password
+INSERT INTO users (username, password, role) VALUES ('owner', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'owner'); -- password: password
