@@ -73,7 +73,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Get suppliers
 $suppliers = $conn->query("SELECT * FROM suppliers ORDER BY name");
 
-if ($action == 'edit' && $purchase_id) {
+if ($action == 'detail' && $purchase_id) {
+    $purchase = $conn->query("SELECT p.*, s.name as supplier_name, s.address as supplier_address FROM purchases p LEFT JOIN suppliers s ON p.supplier_id = s.id WHERE p.id=$purchase_id")->fetch_assoc();
+    $purchase_details = $conn->query("SELECT pd.*, i.name as item_name, i.code FROM purchase_details pd JOIN items i ON pd.item_id = i.id WHERE pd.purchase_id=$purchase_id ORDER BY pd.id");
+?>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5>Detail Pembelian #<?php echo $purchase['id']; ?></h5>
+        <a href="<?php echo APP_URL; ?>/pages/purchases.php" class="btn btn-sm btn-secondary">Kembali</a>
+    </div>
+    <div class="card-body">
+        <div class="row mb-4 g-3 align-items-stretch">
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100 bg-light">
+                    <p class="mb-1 fw-bold">Tanggal</p>
+                    <p class="mb-0"><?php echo date('d/m/Y', strtotime($purchase['purchase_date'])); ?></p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100 bg-light">
+                    <p class="mb-1 fw-bold">Supplier</p>
+                    <p class="mb-0"><?php echo htmlspecialchars($purchase['supplier_name'] ?? '-'); ?></p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100 bg-light">
+                    <p class="mb-1 fw-bold">Alamat</p>
+                    <p class="mb-0"><?php echo htmlspecialchars($purchase['supplier_address'] ?? '-'); ?></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Kode Item</th>
+                        <th>Nama Item</th>
+                        <th>Qty</th>
+                        <th>Harga</th>
+                        <th>Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if ($purchase_details->num_rows > 0): $no = 1; while ($detail = $purchase_details->fetch_assoc()): ?>
+                    <tr>
+                        <td><?php echo $no++; ?></td>
+                        <td><?php echo htmlspecialchars($detail['code'] ?? '-'); ?></td>
+                        <td><?php echo htmlspecialchars($detail['item_name'] ?? '-'); ?></td>
+                        <td><?php echo $detail['quantity']; ?></td>
+                        <td>Rp <?php echo number_format($detail['price'], 0); ?></td>
+                        <td>Rp <?php echo number_format($detail['subtotal'], 0); ?></td>
+                    </tr>
+                    <?php endwhile; else: ?>
+                    <tr>
+                        <td colspan="6" class="text-center text-muted">Tidak ada detail item</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-end mt-3">
+            <div class="border rounded px-4 py-3 bg-light">
+                <h5 class="mb-0">Total: Rp <?php echo number_format($purchase['total_amount'], 0); ?></h5>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php } elseif ($action == 'edit' && $purchase_id) {
     $purchase = $conn->query("SELECT * FROM purchases WHERE id=$purchase_id")->fetch_assoc();
     $purchase_details = $conn->query("SELECT pd.*, i.name, i.code FROM purchase_details pd JOIN items i ON pd.item_id = i.id WHERE pd.purchase_id=$purchase_id");
 ?>
@@ -233,9 +304,10 @@ if ($action == 'edit' && $purchase_id) {
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>No</th>
                         <th>Tanggal</th>
                         <th>Supplier</th>
+                        <th>Nama Item</th>
                         <th>Total</th>
                         <th>Aksi</th>
                     </tr>
@@ -243,28 +315,43 @@ if ($action == 'edit' && $purchase_id) {
                 <tbody>
                     <?php 
                     $purchases = $conn->query("
-                        SELECT p.*, s.name as supplier_name 
+                        SELECT 
+                            p.*, 
+                            s.name as supplier_name,
+                            GROUP_CONCAT(i.name SEPARATOR ', ') as items_list
                         FROM purchases p 
                         LEFT JOIN suppliers s ON p.supplier_id = s.id 
+                        LEFT JOIN purchase_details pd ON p.id = pd.purchase_id
+                        LEFT JOIN items i ON pd.item_id = i.id
+                        GROUP BY p.id
                         ORDER BY p.purchase_date DESC
                     ");
                     
                     if ($purchases->num_rows > 0):
+                        $counter = 1;
                         while ($purchase = $purchases->fetch_assoc()): ?>
                         <tr>
-                            <td>#<?php echo $purchase['id']; ?></td>
+                            <td><?php echo $counter++; ?></td>
                             <td><?php echo date('d/m/Y', strtotime($purchase['purchase_date'])); ?></td>
                             <td><?php echo htmlspecialchars($purchase['supplier_name'] ?? '-'); ?></td>
+                            <td>
+                                <small class="text-muted">
+                                    <?php echo htmlspecialchars($purchase['items_list'] ?? 'Tidak ada item'); ?>
+                                </small>
+                            </td>
                             <td>Rp <?php echo number_format($purchase['total_amount'], 0); ?></td>
                             <td>
-                                <a href="<?php echo APP_URL; ?>/pages/purchases.php?action=edit&id=<?php echo $purchase['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
-                                <a href="<?php echo APP_URL; ?>/pages/purchases.php?action=delete&id=<?php echo $purchase['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin?')">Hapus</a>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <a href="<?php echo APP_URL; ?>/pages/purchases.php?action=detail&id=<?php echo $purchase['id']; ?>" class="btn btn-sm btn-info">Detail</a>
+                                    <a href="<?php echo APP_URL; ?>/pages/purchases.php?action=edit&id=<?php echo $purchase['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
+                                    <a href="<?php echo APP_URL; ?>/pages/purchases.php?action=delete&id=<?php echo $purchase['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin?')">Hapus</a>
+                                </div>
                             </td>
                         </tr>
                         <?php endwhile;
                     else: ?>
                         <tr>
-                            <td colspan="5" class="text-center text-muted">Tidak ada data pembelian</td>
+                            <td colspan="6" class="text-center text-muted">Tidak ada data pembelian</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/header.php';
-require_role('admin'); // Admin only
+require_role(['admin', 'kasir', 'owner']); // Admin, kasir, and owner
 $conn = get_db_connection();
 
 $action = $_GET['action'] ?? 'list';
@@ -8,6 +8,18 @@ $item_id = $_GET['id'] ?? null;
 
 // Handle delete
 if ($action == 'delete' && $item_id) {
+    $item_id = (int) $item_id;
+
+    $usage = $conn->query("
+        SELECT
+            (SELECT COUNT(*) FROM purchase_details WHERE item_id = $item_id) AS purchase_count,
+            (SELECT COUNT(*) FROM sale_details WHERE item_id = $item_id) AS sale_count
+    ")->fetch_assoc();
+
+    if (($usage['purchase_count'] ?? 0) > 0 || ($usage['sale_count'] ?? 0) > 0) {
+        redirect(APP_URL . '/pages/items.php', 'Item tidak bisa dihapus karena masih dipakai pada transaksi', 'danger');
+    }
+
     $conn->query("DELETE FROM items WHERE id = $item_id");
     redirect(APP_URL . '/pages/items.php', 'Item berhasil dihapus');
 }

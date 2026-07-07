@@ -104,6 +104,7 @@ if ($action == 'edit' && $customer_id) {
             <table class="table table-hover">
                 <thead>
                     <tr>
+                        <th>No</th>
                         <th>Nama</th>
                         <th>Kontak</th>
                         <th>Alamat</th>
@@ -115,8 +116,10 @@ if ($action == 'edit' && $customer_id) {
                     $customers = $conn->query("SELECT * FROM customers ORDER BY name");
                     
                     if ($customers->num_rows > 0):
+                        $no = 1;
                         while ($customer = $customers->fetch_assoc()): ?>
                         <tr>
+                            <td><?php echo $no++; ?></td>
                             <td><?php echo htmlspecialchars($customer['name']); ?></td>
                             <td><?php echo htmlspecialchars($customer['contact'] ?? '-'); ?></td>
                             <td><?php echo htmlspecialchars($customer['address'] ?? '-'); ?></td>
@@ -128,7 +131,7 @@ if ($action == 'edit' && $customer_id) {
                         <?php endwhile;
                     else: ?>
                         <tr>
-                            <td colspan="4" class="text-center text-muted">Tidak ada data customer</td>
+                            <td colspan="5" class="text-center text-muted">Tidak ada data customer</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>

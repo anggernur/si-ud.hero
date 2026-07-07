@@ -60,7 +60,7 @@ elseif (is_owner()) {
     <div class="row align-items-center">
         <div class="col-md-8">
             <h1 class="welcome-title mb-2">Selamat datang, <span><?php echo htmlspecialchars($username); ?></span>!</h1>
-            <p class="welcome-subtitle">Kelola bisnis Anda dengan efisien dan profesional</p>
+            <p class="welcome-subtitle">kelola bisnis Anda dengan efisien dan profesional</p>
         </div>
         <div class="col-md-4 text-end">
             <p class="date-today"><?php echo date('d M Y'); ?></p>
@@ -72,44 +72,52 @@ elseif (is_owner()) {
 <?php if (is_admin()): ?>
 <div class="row mb-5">
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card stat-card-blue">
-            <div class="stat-icon"><i class="fas fa-box"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Barang</p>
-                <h2 class="stat-value"><?php echo number_format($total_items); ?></h2>
-                <small class="stat-info">Stok aktif</small>
+        <a href="<?php echo APP_URL; ?>/pages/items.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-blue" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-box"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Barang</p>
+                    <h2 class="stat-value"><?php echo number_format($total_items); ?></h2>
+                    <small class="stat-info">Stok aktif</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card stat-card-green">
-            <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Nilai Stok</p>
-                <h2 class="stat-value">Rp <?php echo number_format($total_stock_value, 0); ?></h2>
-                <small class="stat-info">Total nilai inventory</small>
+        <a href="<?php echo APP_URL; ?>/pages/items.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-green" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Nilai Stok</p>
+                    <h2 class="stat-value">Rp <?php echo number_format($total_stock_value, 0); ?></h2>
+                    <small class="stat-info">Total nilai inventory</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card stat-card-purple">
-            <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Penjualan</p>
-                <h2 class="stat-value">Rp <?php echo number_format($total_sales, 0); ?></h2>
-                <small class="stat-info">Semua waktu</small>
+        <a href="<?php echo APP_URL; ?>/pages/sales.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-purple" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Penjualan</p>
+                    <h2 class="stat-value">Rp <?php echo number_format($total_sales, 0); ?></h2>
+                    <small class="stat-info">Semua waktu</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card stat-card-orange">
-            <div class="stat-icon"><i class="fas fa-shopping-cart"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Pembelian</p>
-                <h2 class="stat-value">Rp <?php echo number_format($total_purchases, 0); ?></h2>
-                <small class="stat-info">Semua waktu</small>
+        <a href="<?php echo APP_URL; ?>/pages/purchases.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-orange" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-shopping-cart"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Pembelian</p>
+                    <h2 class="stat-value">Rp <?php echo number_format($total_purchases, 0); ?></h2>
+                    <small class="stat-info">Semua waktu</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
 </div>
 
@@ -180,24 +188,28 @@ elseif (is_owner()) {
 <?php elseif (is_kasir()): ?>
 <div class="row mb-5">
     <div class="col-lg-4 col-md-6 mb-4">
-        <div class="stat-card stat-card-cyan">
-            <div class="stat-icon"><i class="fas fa-cash-register"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Penjualan</p>
-                <h2 class="stat-value">Rp <?php echo number_format($total_sales, 0); ?></h2>
-                <small class="stat-info">Pencapaian hari ini</small>
+        <a href="<?php echo APP_URL; ?>/pages/sales.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-cyan" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-cash-register"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Penjualan</p>
+                    <h2 class="stat-value">Rp <?php echo number_format($total_sales, 0); ?></h2>
+                    <small class="stat-info">Pencapaian hari ini</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-4 col-md-6 mb-4">
-        <div class="stat-card stat-card-blue">
-            <div class="stat-icon"><i class="fas fa-receipt"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Transaksi</p>
-                <h2 class="stat-value"><?php echo number_format($total_transactions); ?></h2>
-                <small class="stat-info">Transaksi selesai</small>
+        <a href="<?php echo APP_URL; ?>/pages/sales.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-blue" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-receipt"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Transaksi</p>
+                    <h2 class="stat-value"><?php echo number_format($total_transactions); ?></h2>
+                    <small class="stat-info">Transaksi selesai</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-4 col-md-6 mb-4">
         <div class="stat-card stat-card-green">
@@ -250,34 +262,40 @@ elseif (is_owner()) {
 <?php elseif (is_owner()): ?>
 <div class="row mb-5">
     <div class="col-lg-4 col-md-6 mb-4">
-        <div class="stat-card stat-card-orange">
-            <div class="stat-icon"><i class="fas fa-shopping-cart"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Pembelian</p>
-                <h2 class="stat-value">Rp <?php echo number_format($total_purchases, 0); ?></h2>
-                <small class="stat-info">Pengeluaran total</small>
+        <a href="<?php echo APP_URL; ?>/pages/purchases.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-orange" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-shopping-cart"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Pembelian</p>
+                    <h2 class="stat-value">Rp <?php echo number_format($total_purchases, 0); ?></h2>
+                    <small class="stat-info">Pengeluaran total</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-4 col-md-6 mb-4">
-        <div class="stat-card stat-card-blue">
-            <div class="stat-icon"><i class="fas fa-boxes"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Total Transaksi</p>
-                <h2 class="stat-value"><?php echo number_format($total_transactions); ?></h2>
-                <small class="stat-info">Transaksi pembelian</small>
+        <a href="<?php echo APP_URL; ?>/pages/purchases.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-blue" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-boxes"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Total Transaksi</p>
+                    <h2 class="stat-value"><?php echo number_format($total_transactions); ?></h2>
+                    <small class="stat-info">Transaksi pembelian</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-lg-4 col-md-6 mb-4">
-        <div class="stat-card stat-card-purple">
-            <div class="stat-icon"><i class="fas fa-calculator"></i></div>
-            <div class="stat-content">
-                <p class="stat-label">Rata-Rata per Pembelian</p>
-                <h2 class="stat-value">Rp <?php echo number_format($total_transactions > 0 ? $total_purchases / $total_transactions : 0, 0); ?></h2>
-                <small class="stat-info">Nilai rata-rata</small>
+        <a href="<?php echo APP_URL; ?>/pages/purchases.php" class="text-decoration-none text-reset d-block">
+            <div class="stat-card stat-card-purple" style="cursor: pointer;">
+                <div class="stat-icon"><i class="fas fa-calculator"></i></div>
+                <div class="stat-content">
+                    <p class="stat-label">Rata-Rata per Pembelian</p>
+                    <h2 class="stat-value">Rp <?php echo number_format($total_transactions > 0 ? $total_purchases / $total_transactions : 0, 0); ?></h2>
+                    <small class="stat-info">Nilai rata-rata</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
 </div>
 

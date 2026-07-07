@@ -26,73 +26,190 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $items = $_POST['items'] ?? [];
     $quantities = $_POST['quantities'] ?? [];
     $prices = $_POST['prices'] ?? [];
-    
-    if (empty($items) || empty($items[0])) {
+
+    if (empty($customer_id)) {
+        redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Pilih customer dari data customer yang tersedia', 'danger');
+    }
+
+    $prepared_rows = [];
+    $requested_item_quantities = [];
+
+    foreach ($items as $index => $item_id) {
+        if (empty($item_id)) {
+            continue;
+        }
+
+        $qty = (int)($quantities[$index] ?? 0);
+        $price = (float)($prices[$index] ?? 0);
+
+        if ($qty <= 0) {
+            redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Jumlah item harus lebih dari 0', 'danger');
+        }
+
+        $prepared_rows[] = [
+            'item_id' => (int)$item_id,
+            'qty' => $qty,
+            'price' => $price,
+            'subtotal' => $qty * $price,
+        ];
+
+        $requested_item_quantities[(int)$item_id] = ($requested_item_quantities[(int)$item_id] ?? 0) + $qty;
+    }
+
+    if (empty($prepared_rows)) {
         redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Tambahkan minimal satu item', 'danger');
     }
 
-    // Check stock availability
-    for ($i = 0; $i < count($items); $i++) {
-        if (!empty($items[$i])) {
-            $item = $conn->query("SELECT stock FROM items WHERE id = {$items[$i]}")->fetch_assoc();
-            if ($action == 'edit') {
-                $old_qty = $conn->query("SELECT SUM(quantity) as qty FROM sale_details WHERE sale_id=$sale_id AND item_id={$items[$i]}")->fetch_assoc()['qty'] ?? 0;
-                $need = $quantities[$i] - $old_qty;
-            } else {
-                $need = $quantities[$i];
-            }
-            
-            if ($item['stock'] < $need) {
-                redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Stok tidak cukup untuk item tersebut', 'danger');
-            }
+    $old_item_quantities = [];
+    if ($action == 'edit' && $sale_id) {
+        $old_details = $conn->query("SELECT item_id, quantity FROM sale_details WHERE sale_id = $sale_id");
+        while ($detail = $old_details->fetch_assoc()) {
+            $item_id = (int)$detail['item_id'];
+            $old_item_quantities[$item_id] = ($old_item_quantities[$item_id] ?? 0) + (int)$detail['quantity'];
+        }
+    }
+
+    foreach ($requested_item_quantities as $item_id => $requested_qty) {
+        $item = $conn->query("SELECT stock FROM items WHERE id = " . (int)$item_id)->fetch_assoc();
+        if (!$item) {
+            redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Item tidak ditemukan', 'danger');
+        }
+
+        $old_qty = $old_item_quantities[$item_id] ?? 0;
+        $need = $requested_qty - $old_qty;
+
+        if ($need > (int)$item['stock']) {
+            redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Stok tidak cukup untuk item tersebut', 'danger');
         }
     }
 
     // Calculate total
     $total = 0;
-    for ($i = 0; $i < count($items); $i++) {
-        if (!empty($items[$i])) {
-            $total += $quantities[$i] * $prices[$i];
-        }
+    foreach ($prepared_rows as $row) {
+        $total += $row['qty'] * $row['price'];
     }
 
-    if ($action == 'edit' && $sale_id) {
-        // Rollback old stock
-        $old_details = $conn->query("SELECT * FROM sale_details WHERE sale_id = $sale_id");
-        while ($detail = $old_details->fetch_assoc()) {
-            $conn->query("UPDATE items SET stock = stock + {$detail['quantity']} WHERE id = {$detail['item_id']}");
-        }
-        $conn->query("DELETE FROM sale_details WHERE sale_id = $sale_id");
-        
-        $conn->query("UPDATE sales SET sale_date='$sale_date', customer_id=$customer_id, total_amount=$total WHERE id=$sale_id");
-    } else {
-        $conn->query("INSERT INTO sales (sale_date, customer_id, total_amount) VALUES ('$sale_date', $customer_id, $total)");
-        $sale_id = $conn->insert_id;
-        
-        // Create auto-report for Kasir
-        if (is_kasir()) {
-            create_auto_sales_report($conn, $sale_id, $_SESSION['user_id']);
-        }
-    }
+    $conn->begin_transaction();
 
-    // Add/update details and stock
-    for ($i = 0; $i < count($items); $i++) {
-        if (!empty($items[$i])) {
-            $item_id = $items[$i];
-            $qty = $quantities[$i];
-            $price = $prices[$i];
-            $subtotal = $qty * $price;
-            
+    try {
+        if ($action == 'edit' && $sale_id) {
+            // Rollback old stock
+            $old_details = $conn->query("SELECT * FROM sale_details WHERE sale_id = $sale_id");
+            while ($detail = $old_details->fetch_assoc()) {
+                $conn->query("UPDATE items SET stock = stock + {$detail['quantity']} WHERE id = {$detail['item_id']}");
+            }
+            $conn->query("DELETE FROM sale_details WHERE sale_id = $sale_id");
+
+            $conn->query("UPDATE sales SET sale_date='$sale_date', customer_id=$customer_id, total_amount=$total WHERE id=$sale_id");
+        } else {
+            $conn->query("INSERT INTO sales (sale_date, customer_id, total_amount) VALUES ('$sale_date', $customer_id, $total)");
+            $sale_id = $conn->insert_id;
+        }
+
+        // Add/update details and stock
+        foreach ($prepared_rows as $row) {
+            $item_id = $row['item_id'];
+            $qty = $row['qty'];
+            $price = $row['price'];
+            $subtotal = $row['subtotal'];
+
             $conn->query("INSERT INTO sale_details (sale_id, item_id, quantity, price, subtotal) 
                           VALUES ($sale_id, $item_id, $qty, $price, $subtotal)");
             $conn->query("UPDATE items SET stock = stock - $qty WHERE id = $item_id");
         }
-    }
 
-    redirect(APP_URL . '/pages/sales.php', 'Penjualan berhasil disimpan');
+        // Create auto-report for Kasir after sale details are saved
+        if ($action != 'edit' && is_kasir()) {
+            create_auto_sales_report($conn, $sale_id, $_SESSION['user_id']);
+        }
+
+        $conn->commit();
+        redirect(APP_URL . '/pages/sales.php', 'Penjualan berhasil disimpan');
+    } catch (Exception $e) {
+        $conn->rollback();
+        redirect(APP_URL . '/pages/sales.php?action=' . $action . ($action == 'edit' ? "&id=$sale_id" : ''), 'Gagal menyimpan penjualan', 'danger');
+    }
 }
 
-if ($action == 'edit' && $sale_id) {
+if ($action == 'detail' && $sale_id) {
+    $sale = $conn->query("SELECT s.*, c.name as customer_name, c.address as customer_address FROM sales s LEFT JOIN customers c ON s.customer_id = c.id WHERE s.id=$sale_id")->fetch_assoc();
+    $sale_details = $conn->query("SELECT sd.*, i.name as item_name, i.code FROM sale_details sd JOIN items i ON sd.item_id = i.id WHERE sd.sale_id=$sale_id ORDER BY sd.id");
+?>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5>Detail Penjualan #<?php echo $sale['id']; ?></h5>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Cetak Nota</button>
+            <a href="<?php echo APP_URL; ?>/pages/sales.php" class="btn btn-sm btn-secondary">Kembali</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="receipt-wrapper border rounded p-4 shadow-sm bg-white">
+            <div class="text-center border-bottom pb-3 mb-4">
+                <h3 class="mb-1">UD HERO</h3>
+                <p class="mb-1">Nota Penjualan</p>
+                <p class="mb-0 text-muted">No. Transaksi #<?php echo $sale['id']; ?></p>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-6">
+                    <p class="mb-1"><strong>Tanggal</strong></p>
+                    <p class="mb-2"><?php echo date('d/m/Y', strtotime($sale['sale_date'])); ?></p>
+                </div>
+                <div class="col-6 text-end">
+                    <p class="mb-1"><strong>Customer</strong></p>
+                    <p class="mb-0"><?php echo htmlspecialchars($sale['customer_name'] ?? '-'); ?></p>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <p class="mb-1"><strong>Alamat</strong></p>
+                <p class="mb-0"><?php echo htmlspecialchars($sale['customer_address'] ?? '-'); ?></p>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 5%;">No</th>
+                            <th style="width: 20%;">Kode</th>
+                            <th style="width: 45%;">Nama Item</th>
+                            <th style="width: 10%;">Qty</th>
+                            <th style="width: 20%;">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if ($sale_details->num_rows > 0): $no = 1; while ($detail = $sale_details->fetch_assoc()): ?>
+                        <tr>
+                            <td><?php echo $no++; ?></td>
+                            <td><?php echo htmlspecialchars($detail['code'] ?? '-'); ?></td>
+                            <td><?php echo htmlspecialchars($detail['item_name'] ?? '-'); ?></td>
+                            <td><?php echo $detail['quantity']; ?></td>
+                            <td>Rp <?php echo number_format($detail['subtotal'], 0); ?></td>
+                        </tr>
+                        <?php endwhile; else: ?>
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">Tidak ada detail item</td>
+                        </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-end mt-4">
+                <div class="text-end border-top pt-3" style="min-width: 260px;">
+                    <div class="d-flex justify-content-between">
+                        <span><strong>Total</strong></span>
+                        <strong>Rp <?php echo number_format($sale['total_amount'], 0); ?></strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php } elseif ($action == 'edit' && $sale_id) {
     $sale = $conn->query("SELECT * FROM sales WHERE id=$sale_id")->fetch_assoc();
     $sale_details = $conn->query("SELECT sd.*, i.name, i.code FROM sale_details sd JOIN items i ON sd.item_id = i.id WHERE sd.sale_id=$sale_id");
 ?>
@@ -110,16 +227,26 @@ if ($action == 'edit' && $sale_id) {
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Customer</label>
-                    <select name="customer_id" class="form-control" required>
-                        <option value="">-- Pilih Customer --</option>
+                    <?php
+                    $selected_customer_name = '';
+                    $selected_customer_address = '';
+                    if (!empty($sale['customer_id'])) {
+                        $selected_customer = $conn->query("SELECT name, address FROM customers WHERE id = " . (int)$sale['customer_id'])->fetch_assoc();
+                        $selected_customer_name = $selected_customer['name'] ?? '';
+                        $selected_customer_address = $selected_customer['address'] ?? '';
+                    }
+                    ?>
+                    <input type="text" name="customer_name" class="form-control" list="customer-options" placeholder="Pilih customer dari data pelanggan" value="<?php echo htmlspecialchars($selected_customer_name); ?>" required>
+                    <datalist id="customer-options">
                         <?php 
-                        $customers = $conn->query("SELECT * FROM customers ORDER BY name");
+                        $customers = $conn->query("SELECT id, name, address FROM customers ORDER BY name");
                         while ($cust = $customers->fetch_assoc()): ?>
-                        <option value="<?php echo $cust['id']; ?>" <?php echo ($sale['customer_id'] == $cust['id']) ? 'selected' : ''; ?>>
-                            <?php echo htmlspecialchars($cust['name']); ?>
-                        </option>
+                        <option value="<?php echo htmlspecialchars($cust['name']); ?>" data-id="<?php echo (int)$cust['id']; ?>" data-address="<?php echo htmlspecialchars($cust['address'] ?? '', ENT_QUOTES); ?>"></option>
                         <?php endwhile; ?>
-                    </select>
+                    </datalist>
+                    <input type="hidden" name="customer_id" id="customer_id" value="<?php echo htmlspecialchars((string)($sale['customer_id'] ?? '')); ?>">
+                    <input type="text" name="customer_address" class="form-control mt-2" placeholder="Alamat customer" value="<?php echo htmlspecialchars($selected_customer_address); ?>" readonly>
+                    <small class="text-muted">Pilih nama customer dari daftar yang sudah ada.</small>
                 </div>
             </div>
 
@@ -183,16 +310,16 @@ if ($action == 'edit' && $sale_id) {
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Customer</label>
-                    <select name="customer_id" class="form-control" required>
-                        <option value="">-- Pilih Customer --</option>
+                    <input type="text" name="customer_name" class="form-control" list="customer-options" placeholder="Pilih customer dari data pelanggan" required>
+                    <datalist id="customer-options">
                         <?php 
-                        $customers = $conn->query("SELECT * FROM customers ORDER BY name");
+                        $customers = $conn->query("SELECT id, name, address FROM customers ORDER BY name");
                         while ($cust = $customers->fetch_assoc()): ?>
-                        <option value="<?php echo $cust['id']; ?>">
-                            <?php echo htmlspecialchars($cust['name']); ?>
-                        </option>
+                        <option value="<?php echo htmlspecialchars($cust['name']); ?>" data-id="<?php echo (int)$cust['id']; ?>" data-address="<?php echo htmlspecialchars($cust['address'] ?? '', ENT_QUOTES); ?>"></option>
                         <?php endwhile; ?>
-                    </select>
+                    </datalist>
+                    <input type="hidden" name="customer_id" id="customer_id" value="">
+                    <input type="text" name="customer_address" class="form-control mt-2" placeholder="Alamat customer" readonly>
                 </div>
             </div>
 
@@ -250,9 +377,11 @@ if ($action == 'edit' && $sale_id) {
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>No</th>
                         <th>Tanggal</th>
                         <th>Customer</th>
+                        <th>Alamat</th>
+                        <th>Nama Item</th>
                         <th>Total</th>
                         <th>Aksi</th>
                     </tr>
@@ -260,28 +389,45 @@ if ($action == 'edit' && $sale_id) {
                 <tbody>
                     <?php 
                     $sales = $conn->query("
-                        SELECT s.*, c.name as customer_name 
+                        SELECT 
+                            s.*, 
+                            c.name as customer_name,
+                            c.address as customer_address,
+                            GROUP_CONCAT(i.name SEPARATOR ', ') as items_list
                         FROM sales s 
                         LEFT JOIN customers c ON s.customer_id = c.id 
+                        LEFT JOIN sale_details sd ON s.id = sd.sale_id
+                        LEFT JOIN items i ON sd.item_id = i.id
+                        GROUP BY s.id
                         ORDER BY s.sale_date DESC
                     ");
                     
                     if ($sales->num_rows > 0):
+                        $counter = 1;
                         while ($sale = $sales->fetch_assoc()): ?>
                         <tr>
-                            <td>#<?php echo $sale['id']; ?></td>
+                            <td><?php echo $counter++; ?></td>
                             <td><?php echo date('d/m/Y', strtotime($sale['sale_date'])); ?></td>
                             <td><?php echo htmlspecialchars($sale['customer_name'] ?? '-'); ?></td>
+                            <td><?php echo htmlspecialchars($sale['customer_address'] ?? '-'); ?></td>
+                            <td>
+                                <small class="text-muted">
+                                    <?php echo htmlspecialchars($sale['items_list'] ?? 'Tidak ada item'); ?>
+                                </small>
+                            </td>
                             <td>Rp <?php echo number_format($sale['total_amount'], 0); ?></td>
                             <td>
-                                <a href="<?php echo APP_URL; ?>/pages/sales.php?action=edit&id=<?php echo $sale['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
-                                <a href="<?php echo APP_URL; ?>/pages/sales.php?action=delete&id=<?php echo $sale['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin?')">Hapus</a>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <a href="<?php echo APP_URL; ?>/pages/sales.php?action=detail&id=<?php echo $sale['id']; ?>" class="btn btn-sm btn-info">Detail</a>
+                                    <a href="<?php echo APP_URL; ?>/pages/sales.php?action=edit&id=<?php echo $sale['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
+                                    <a href="<?php echo APP_URL; ?>/pages/sales.php?action=delete&id=<?php echo $sale['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin?')">Hapus</a>
+                                </div>
                             </td>
                         </tr>
                         <?php endwhile;
                     else: ?>
                         <tr>
-                            <td colspan="5" class="text-center text-muted">Tidak ada data penjualan</td>
+                            <td colspan="7" class="text-center text-muted">Tidak ada data penjualan</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>
@@ -291,6 +437,29 @@ if ($action == 'edit' && $sale_id) {
 </div>
 
 <?php } ?>
+
+<style>
+@media print {
+    body * { visibility: hidden; }
+    .card, .card * { visibility: visible; }
+    .card {
+        border: none !important;
+        box-shadow: none !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+    }
+    .btn, .card-header .d-flex.gap-2, .sidebar, .topbar, .footer, .navbar, .breadcrumb {
+        display: none !important;
+    }
+    .receipt-wrapper {
+        border: 1px solid #ddd !important;
+        box-shadow: none !important;
+    }
+}
+</style>
 
 <script>
 function formatCurrencyID(value) {
@@ -359,10 +528,33 @@ function removeItemHandler(e) {
 
 attachRemoveListener();
 
+function attachCustomerSelector(form) {
+    const customerInput = form?.querySelector('input[name="customer_name"]');
+    const customerHiddenInput = form?.querySelector('input[name="customer_id"]');
+    const customerAddressInput = form?.querySelector('input[name="customer_address"]');
+    if (!customerInput || !customerHiddenInput) return;
+
+    const options = Array.from(form.querySelectorAll('datalist option'));
+
+    const syncCustomerSelection = () => {
+        const selectedOption = options.find(option => option.value === customerInput.value);
+        customerHiddenInput.value = selectedOption ? selectedOption.dataset.id : '';
+        if (customerAddressInput) {
+            customerAddressInput.value = selectedOption ? (selectedOption.dataset.address || '') : '';
+        }
+    };
+
+    customerInput.addEventListener('input', syncCustomerSelection);
+    customerInput.addEventListener('change', syncCustomerSelection);
+    syncCustomerSelection();
+}
+
 // Attach listeners to existing rows
 document.querySelectorAll('.item-row').forEach(row => {
     attachRowListeners(row);
 });
+
+document.querySelectorAll('form').forEach(form => attachCustomerSelector(form));
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
